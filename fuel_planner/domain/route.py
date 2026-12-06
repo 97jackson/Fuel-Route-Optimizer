@@ -17,6 +17,16 @@ class Coordinate:
 
 
 @dataclass(frozen=True)
+class ResolvedLocation:
+    input_text: str
+    label: str
+    coordinate: Coordinate
+    country_code: str
+    state_code: str | None
+    place_id: str | None = None
+
+
+@dataclass(frozen=True)
 class RouteStep:
     from_index: int
     to_index: int

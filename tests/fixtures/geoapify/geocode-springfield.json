@@ -1,0 +1,69 @@
+{
+  "results": [
+    {
+      "formatted": "Springfield, IL, United States of America",
+      "lon": -89.6439575,
+      "lat": 39.7990175,
+      "state_code": "IL",
+      "country_code": "us",
+      "place_id": "51e4a08499366956c05941b7973446e64340f00101f90176ed010000000000c0020892030b537072696e676669656c64",
+      "result_type": "city",
+      "rank": {
+        "confidence": 1,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "Springfield, MA, United States of America",
+      "lon": -72.5886727,
+      "lat": 42.1018764,
+      "state_code": "MA",
+      "country_code": "us",
+      "place_id": "5113a342d0ac2552c059fb1d2f490a0d4540f00101f901b207120000000000c0020892030b537072696e676669656c64",
+      "result_type": "city",
+      "rank": {
+        "confidence": 1,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "Springfield, MO, United States of America",
+      "lon": -93.2922715,
+      "lat": 37.2081729,
+      "state_code": "MO",
+      "country_code": "us",
+      "place_id": "5162838593b45257c059edb4da68a59a4240f00101f901bc27020000000000c0020892030b537072696e676669656c64",
+      "result_type": "city",
+      "rank": {
+        "confidence": 1,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "Springfield, OH, United States of America",
+      "lon": -83.810138,
+      "lat": 39.9234046,
+      "state_code": "OH",
+      "country_code": "us",
+      "place_id": "51cccf0d4dd9f354c059ecfc361f32f64340f00101f90154ca020000000000c0020892030b537072696e676669656c64",
+      "result_type": "city",
+      "rank": {
+        "confidence": 1,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "Springfield, OR, United States of America",
+      "lon": -123.0220289,
+      "lat": 44.0462362,
+      "state_code": "OR",
+      "country_code": "us",
+      "place_id": "514744e7eb68c15ec05917725b11eb054640f00101f90161d9020000000000c0020892030b537072696e676669656c64",
+      "result_type": "city",
+      "rank": {
+        "confidence": 1,
+        "match_type": "full_match"
+      }
+    }
+  ]
+}

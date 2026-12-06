@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "formatted": "Milwaukee, WI, United States of America",
+      "lon": -87.9090751,
+      "lat": 43.0386475,
+      "state_code": "WI",
+      "country_code": "us",
+      "place_id": "51e80654492efa55c0593d49ba66f2844540f00101f901c3d4030000000000c002089203094d696c7761756b6565",
+      "result_type": "city",
+      "rank": {
+        "confidence": 1,
+        "match_type": "full_match"
+      }
+    }
+  ]
+}

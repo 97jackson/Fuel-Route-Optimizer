@@ -1,6 +1,6 @@
 # Fuel Route Optimizer
 
-A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout provides the project foundation, station schema, offline CSV preparation, fixed-route fuel optimizer, and a Geoapify adapter for routing between known coordinates. Address lookup, station coordinate enrichment, catalog loading, and the journey endpoint remain in development.
+A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout provides the project foundation, station schema, offline CSV preparation, fixed-route fuel optimizer, and a Geoapify adapter that resolves text locations and gets driving routes. Station coordinate enrichment, catalog loading, and the journey endpoint remain in development.
 
 ## Environment setup
 

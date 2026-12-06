@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "formatted": "Chicago, IL, United States of America",
+      "lon": -87.6244212,
+      "lat": 41.8755616,
+      "state_code": "IL",
+      "country_code": "us",
+      "place_id": "51763b5684f6e755c05914d10a6712f04440f00101f901ecde010000000000c002089203074368696361676f",
+      "result_type": "city",
+      "rank": {
+        "confidence": 1,
+        "match_type": "full_match"
+      }
+    }
+  ]
+}
