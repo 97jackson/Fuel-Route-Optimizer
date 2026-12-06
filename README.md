@@ -41,6 +41,6 @@ docker compose run --rm web python -m pytest -q -p no:cacheprovider
 
 The integration tests use PostgreSQL and Redis. Pytest-Django creates a separate test database, and the cache test uses a short-lived unique key. Run `docker compose stop` when finished to stop the containers and keep the PostgreSQL data.
 
-The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint.
+The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 
-Keep the supplied assessment CSV, documents containing its records, provider response files, and credentials local.
+Keep the supplied assessment CSV, the detailed feasibility report, provider response files, and credentials local.

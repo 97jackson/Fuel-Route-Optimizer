@@ -10,6 +10,5 @@ __pycache__/
 /data/raw/
 /data/curated/
 /data/reports/
-# Local assessment documents contain source data excerpts.
-/TECHNICAL_DESIGN.md
+# Local feasibility evidence contains source data excerpts.
 /PHASE_0_FEASIBILITY.md
