@@ -33,6 +33,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 TIME_ZONE = "UTC"
 USE_TZ = True
 
+# HTTPX includes request URLs in its INFO messages. Geoapify uses a query-string key.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "loggers": {"httpx": {"level": "WARNING"}, "httpcore": {"level": "WARNING"}},
+}
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
