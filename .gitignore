@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+.DS_Store
+/fuel-prices-for-be-assessment.csv
+/data/raw/
+/data/curated/
+/data/reports/
+# Local assessment documents contain source data excerpts.
+/TECHNICAL_DESIGN.md
+/PHASE_0_FEASIBILITY.md

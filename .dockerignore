@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!manage.py
+!config/
+!config/*.py
+!fuel_planner/
+!fuel_planner/**/*.py
+!tests/
+!tests/**/*.py
+!pyproject.toml
