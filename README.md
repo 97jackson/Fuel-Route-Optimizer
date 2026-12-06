@@ -1,6 +1,6 @@
 # Fuel Route Optimizer
 
-A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout provides the project foundation, station schema, offline CSV preparation, fixed-route fuel optimizer, and a Geoapify adapter that resolves text locations and gets driving routes. Station coordinate enrichment, catalog loading, and the journey endpoint remain in development.
+A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout includes offline CSV preparation, reviewed coordinate enrichment, a PostgreSQL station importer, a two-mile route search, a fixed-route fuel optimizer, and a Geoapify adapter for address lookup and driving routes. The journey endpoint remains in development.
 
 ## Environment setup
 
@@ -63,7 +63,28 @@ python manage.py audit_fuel_data --input fuel-prices-for-be-assessment.csv --out
 python manage.py normalize_fuel_data --input fuel-prices-for-be-assessment.csv --output data/curated/normalized.jsonl
 ```
 
-The audit contains source line numbers and quarantine reasons. Normalization produces one JSONL record per usable OPIS ID, including Canadian records for auditing. The adjacent `normalized.manifest.json` records the source hash, catalog hash, normalization version, and counts. The JSONL is deterministic for equivalent input rows. Station coordinates remain pending, and these commands prepare files for the later catalog load.
+The audit contains source line numbers and quarantine reasons. Normalization produces one JSONL record per usable OPIS ID, including Canadian records for auditing. The adjacent `normalized.manifest.json` records the source hash, catalog hash, normalization version, and counts. The JSONL is deterministic for equivalent input rows.
+
+Apply a reviewed coordinate file locally after verifying each station against its operator listing.
+
+```sh
+python manage.py enrich_station_coordinates \
+  --input data/curated/normalized.jsonl \
+  --verified data/curated/nyc-miami-coordinate-review.json \
+  --output data/curated/nyc-miami-enriched.jsonl
+```
+
+The review JSON uses a top-level `catalog_sha256` from the normalization manifest and a `stations` array. Each entry gives `opis_id`, `store_number` as a string, `city`, `state`, numeric `latitude` and `longitude`, public HTTPS `source_url`, and ISO date `reviewed_on`. The command checks the station identity, preserves CSV prices, and marks only reviewed stations as accepted. Its manifest identifies the result as partial coverage.
+
+With local PostgreSQL running and migrations applied, import the accepted stations from the enriched file.
+
+```sh
+python manage.py import_fuel_stations --input data/curated/nyc-miami-enriched.jsonl
+```
+
+The importer verifies the adjacent manifest and writes stations and their price observations in one transaction. You can rerun the same import without duplicates. Partial imports preserve other stations from the same normalized dataset and reject a different dataset version. Inspect the enriched manifest to see how much of the source catalog has been verified.
+
+The route search loads accepted US stations from PostgreSQL into a reusable spatial index. It finds stations within two miles of a route and returns how far into the trip each one appears. The saved New York–Miami route found all six verified stations and produced four fuel stops in the base-route plan.
 
 The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 
