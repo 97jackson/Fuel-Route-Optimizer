@@ -14,6 +14,8 @@ class CoverageError(ValueError):
         self.from_position_m = from_position_m
         self.to_position_m = to_position_m
         self.available_range_m = available_range_m
+        self.candidate_count: int | None = None
+        self.catalog_count: int | None = None
 
 
 def _validate_vehicle(vehicle: VehicleConfig) -> None:

@@ -32,12 +32,20 @@ WSGI_APPLICATION = "config.wsgi.application"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 TIME_ZONE = "UTC"
 USE_TZ = True
+GEOAPIFY_API_KEY = os.getenv("GEOAPIFY_API_KEY", "")
+GEOCODE_CACHE_TTL_SECONDS = int(os.getenv("GEOCODE_CACHE_TTL_SECONDS", "604800"))
+ROUTE_CACHE_TTL_SECONDS = int(os.getenv("ROUTE_CACHE_TTL_SECONDS", "86400"))
 
 # HTTPX includes request URLs in its INFO messages. Geoapify uses a query-string key.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "loggers": {"httpx": {"level": "WARNING"}, "httpcore": {"level": "WARNING"}},
+    "handlers": {"journey_console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+        "fuel_planner": {"handlers": ["journey_console"], "level": "INFO", "propagate": False},
+    },
 }
 
 DATABASES = {

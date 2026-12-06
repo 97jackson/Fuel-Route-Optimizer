@@ -1,6 +1,6 @@
 # Fuel Route Optimizer
 
-A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout includes offline CSV preparation, reviewed coordinate enrichment, a PostgreSQL station importer, a two-mile route search, a fixed-route fuel optimizer, and a Geoapify adapter for address lookup and driving routes. The journey endpoint remains in development.
+A Django REST Framework backend for planning fuel purchases along a fixed US driving route. It uses Geoapify for address lookup and routing, PostgreSQL for the verified station catalog, and Redis to reuse provider results.
 
 ## Environment setup
 
@@ -85,6 +85,22 @@ python manage.py import_fuel_stations --input data/curated/nyc-miami-enriched.js
 The importer verifies the adjacent manifest and writes stations and their price observations in one transaction. You can rerun the same import without duplicates. Partial imports preserve other stations from the same normalized dataset and reject a different dataset version. Inspect the enriched manifest to see how much of the source catalog has been verified.
 
 The route search loads accepted US stations from PostgreSQL into a reusable spatial index. It finds stations within two miles of a route and returns how far into the trip each one appears. The saved New York–Miami route found all six verified stations and produced four fuel stops in the base-route plan.
+
+The detour estimator recalculates fuel purchases after adding the geometric round trip to each selected station. The New York–Miami replay added 2.026 estimated miles, and the longest estimated leg was 405.060 miles. These offsets approximate detours. Actual station access depends on the road network.
+
+## Plan a journey
+
+Set `GEOAPIFY_API_KEY` in your local `.env` and start Django. Trips that need refuelling also need an imported station catalog.
+
+```sh
+curl --fail-with-body http://127.0.0.1:8000/api/v1/journeys/optimize/ \
+  -H 'Content-Type: application/json' \
+  --data '{"start":"New York City, NY, USA","destination":"Miami, FL, USA"}'
+```
+
+The response includes map geometry, fuel stops, estimated detours, and additional fuel cost. A trip within the starting fuel range skips the catalog and returns an empty list of fuel stops. The current catalog is a verified pilot subset, so coverage varies by route. Restart Django after updating the catalog to rebuild the worker's station index.
+
+In one live New York–Miami run with six verified catalog stations, the API returned four stops and an estimated additional purchase cost of $269.50. The cold request made three Geoapify calls and the repeat request reused all three results from Redis. The estimate uses prices from the supplied CSV.
 
 The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 

@@ -22,9 +22,10 @@ RouteProviderError = ProviderError
 
 
 class GeoapifyProvider:
-    def __init__(self, client: httpx.Client, api_key: str):
+    def __init__(self, client: httpx.Client, api_key: str, *, before_request=None):
         self.client = client
         self.api_key = api_key
+        self.before_request = before_request
 
     def route(self, origin: Coordinate, destination: Coordinate) -> Route:
         data = self._get_json(ROUTING_URL, {
@@ -53,6 +54,8 @@ class GeoapifyProvider:
         if not self.api_key.strip():
             raise ProviderError("PROVIDER_UNAVAILABLE", "Geoapify is not configured.")
 
+        if self.before_request is not None:
+            self.before_request()
         try:
             response = self.client.get(url, params={**params, "apiKey": self.api_key}, follow_redirects=False)
         except httpx.TimeoutException:
