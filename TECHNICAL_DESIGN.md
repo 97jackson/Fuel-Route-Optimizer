@@ -18,6 +18,8 @@
 
 **Phase 2 endpoint resolution, 6 December 2026:** The same Geoapify client now resolves free-text endpoints through a separate geocoding contract. The initial matching policy requires a full match with confidence at least 0.95 for a routable location type. It collapses duplicate results at the same coordinates and rejects competing credible matches. The supported endpoints are in the contiguous states or DC. Replaying two saved city lookups followed by routing used exactly three mock requests. Twelve new geocoding tests passed, and the full suite passed 63 tests against native PostgreSQL and Redis. Station enrichment and the HTTP journey endpoint remain pending.
 
+**Phase 3 corridor pilot, 6 December 2026:** Added the reviewed-coordinate command and used it to enrich six CSV station identities from operator listings. The local manifest records partial coverage. A feasibility replay against the saved 1,289.902-mile New York–Miami road route found all six stations within two miles and selected four fuel purchases. The longest estimated leg was 405.060 miles after adding 2.026 miles in modeled detours. The replay used geometric offsets for feasibility. Actual road access, nationwide coverage, transactional catalog loading and runtime spatial search remain unverified or pending. The full suite passed 73 tests. The evidence and enriched catalog are stored under the ignored local data directories.
+
 > This is the source of truth for the intended implementation, not a report of a completed application. All ten ADRs have been discussed and approved, with ADR-004 and ADR-005 explicitly conditional and ADR-007's optimality limited by ADR-008. The original CSV was reopened and audited for this document. No live routing/geocoding experiment, application implementation, automated test run or performance benchmark has been completed. Do not invent successful results or silently turn assumptions into facts.
 
 ## Contents
@@ -259,12 +261,12 @@ flowchart TD
     H --> I[Reload immutable worker snapshots]
 ```
 
-The audit and normalization commands are available. The enrichment and catalog import commands below describe the planned interface.
+The audit, normalization, and reviewed-coordinate commands are available. The catalog import command below describes the planned interface.
 
 ```bash
 python manage.py audit_fuel_data --input data/raw/fuel-prices-for-be-assessment.csv --output data/reports/audit.json
 python manage.py normalize_fuel_data --input data/raw/fuel-prices-for-be-assessment.csv --output data/curated/normalized.jsonl
-python manage.py enrich_station_coordinates --input data/curated/normalized.jsonl --output data/curated/enriched.jsonl --sample-size 100 --resume
+python manage.py enrich_station_coordinates --input data/curated/normalized.jsonl --verified data/curated/nyc-miami-coordinate-review.json --output data/curated/enriched.jsonl
 python manage.py import_fuel_stations --input data/curated/enriched.jsonl
 ```
 

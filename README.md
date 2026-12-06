@@ -63,7 +63,18 @@ python manage.py audit_fuel_data --input fuel-prices-for-be-assessment.csv --out
 python manage.py normalize_fuel_data --input fuel-prices-for-be-assessment.csv --output data/curated/normalized.jsonl
 ```
 
-The audit contains source line numbers and quarantine reasons. Normalization produces one JSONL record per usable OPIS ID, including Canadian records for auditing. The adjacent `normalized.manifest.json` records the source hash, catalog hash, normalization version, and counts. The JSONL is deterministic for equivalent input rows. Station coordinates remain pending, and these commands prepare files for the later catalog load.
+The audit contains source line numbers and quarantine reasons. Normalization produces one JSONL record per usable OPIS ID, including Canadian records for auditing. The adjacent `normalized.manifest.json` records the source hash, catalog hash, normalization version, and counts. The JSONL is deterministic for equivalent input rows.
+
+Apply a reviewed coordinate file locally after verifying each station against its operator listing.
+
+```sh
+python manage.py enrich_station_coordinates \
+  --input data/curated/normalized.jsonl \
+  --verified data/curated/nyc-miami-coordinate-review.json \
+  --output data/curated/nyc-miami-enriched.jsonl
+```
+
+The review JSON uses a top-level `catalog_sha256` from the normalization manifest and a `stations` array. Each entry gives `opis_id`, `store_number` as a string, `city`, `state`, numeric `latitude` and `longitude`, public HTTPS `source_url`, and ISO date `reviewed_on`. The command checks the station identity, preserves CSV prices, and marks only reviewed stations as accepted. Its manifest identifies the result as partial coverage.
 
 The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 
