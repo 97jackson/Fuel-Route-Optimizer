@@ -20,6 +20,10 @@
 
 **Phase 3 corridor pilot, 6 December 2026:** Added the reviewed-coordinate command and used it to enrich six CSV station identities from operator listings. The local manifest records partial coverage. A feasibility replay against the saved 1,289.902-mile New York–Miami road route found all six stations within two miles and selected four fuel purchases. The longest estimated leg was 405.060 miles after adding 2.026 miles in modeled detours. The replay used geometric offsets for feasibility. Actual road access, nationwide coverage, transactional catalog loading and runtime spatial search remain unverified or pending. The full suite passed 73 tests. The evidence and enriched catalog are stored under the ignored local data directories.
 
+**Phase 3 PostgreSQL import, 6 December 2026:** The importer checks the adjacent manifest, catalog hash, and station counts before opening a transaction. A PostgreSQL transaction lock serializes writers. The normalized catalog hash identifies the dataset, and partial imports preserve existing stations from that version. An attempted mix of versions fails explicitly. The command loaded the local corridor twice and the database held six accepted stations with six price observations after the second run. All 77 tests passed, including rollback, repeat imports, and hash validation. The next step is loading accepted stations for runtime spatial search.
+
+**Phase 3 spatial search, 6 December 2026:** The repository loads accepted US station records and their catalog version in one query. The search builds a Shapely STRtree once per snapshot and projects nearby candidates in station-centered metric coordinates. It divides long geodesic edges into pieces of at most 2 km and weights offsets along each provider road step. The corridor includes its two-mile boundary, with a one-micrometre tolerance for floating-point roundoff. Consecutive in-corridor segments for one station count as one encounter. Leaving the corridor for a segment and returning creates a new occurrence. On the saved 1,289.902-mile New York–Miami route, indexed search matched a full scan of the six accepted PostgreSQL stations and the optimizer selected four base-route fuel stops. All 84 tests passed. Service wiring, automatic index initialization per worker, and production detour revalidation remain pending.
+
 > This is the source of truth for the intended implementation, not a report of a completed application. All ten ADRs have been discussed and approved, with ADR-004 and ADR-005 explicitly conditional and ADR-007's optimality limited by ADR-008. The original CSV was reopened and audited for this document. No live routing/geocoding experiment, application implementation, automated test run or performance benchmark has been completed. Do not invent successful results or silently turn assumptions into facts.
 
 ## Contents
@@ -261,7 +265,7 @@ flowchart TD
     H --> I[Reload immutable worker snapshots]
 ```
 
-The audit, normalization, and reviewed-coordinate commands are available. The catalog import command below describes the planned interface.
+The audit, normalization, reviewed-coordinate, and partial catalog import commands are available.
 
 ```bash
 python manage.py audit_fuel_data --input data/raw/fuel-prices-for-be-assessment.csv --output data/reports/audit.json
