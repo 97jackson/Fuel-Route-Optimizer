@@ -1,10 +1,18 @@
 import os
+from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 from redis.backoff import NoBackoff
 from redis.retry import Retry
 
 
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY.strip():
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in the project's .env file or environment.")
+
 DEBUG = os.getenv("DJANGO_DEBUG", "false").strip().lower() == "true"
 ALLOWED_HOSTS = [
     host.strip()

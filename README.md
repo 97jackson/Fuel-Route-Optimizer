@@ -12,6 +12,8 @@ cp -n .env.example .env
 
 Set `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD` in `.env` to independently generated values. For example, run `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'` separately for each value. The setup tests and process health endpoint work without a Geoapify key.
 
+Django loads the project-root `.env` automatically. Variables already set in your terminal or by Docker Compose take precedence.
+
 ## Native development on macOS
 
 Use Python 3.13, Homebrew PostgreSQL 17 and Redis, and the workspace virtual environment.
@@ -23,9 +25,6 @@ python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install --only-binary=:all: -r requirements.txt
 bash scripts/local-services.sh start
-set -a
-source .env
-set +a
 python manage.py migrate
 python -m pytest -q
 python manage.py runserver 127.0.0.1:8000
@@ -57,7 +56,7 @@ The integration tests use PostgreSQL and Redis. Pytest-Django creates a separate
 
 ## Prepare the station dataset
 
-Load the environment as shown in the native setup section. These commands run offline and work without PostgreSQL, Redis, or a Geoapify key.
+These commands run offline and work without PostgreSQL, Redis, or a Geoapify key.
 
 ```sh
 python manage.py audit_fuel_data --input fuel-prices-for-be-assessment.csv --output data/reports/audit.json
