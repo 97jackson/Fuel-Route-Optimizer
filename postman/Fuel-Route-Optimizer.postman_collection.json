@@ -1,0 +1,147 @@
+{
+  "info": {
+    "name": "Fuel Route Optimizer",
+    "description": "Run the health and validation requests with any local setup. Successful journeys need the server's Geoapify key. New York to Miami also needs the verified demo catalog imported.",
+    "schema": "https://schema.postman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health check",
+      "request": { "method": "GET", "url": "{{base_url}}/health/" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Django is healthy', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql('ok');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Short trip — no fuel purchases",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/journeys/optimize/",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Chicago, IL, USA\",\n  \"destination\": \"Milwaukee, WI, USA\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('This short trip uses only starting fuel', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const journey = pm.response.json();",
+              "  pm.expect(journey.fuel_stops).to.eql([]);",
+              "  pm.expect(journey.summary.estimated_total_purchase_cost_usd).to.eql('0.00');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "New York to Miami — plan fuel stops",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/journeys/optimize/",
+        "description": "Import the verified New York–Miami catalog before sending this request.",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York City, NY, USA\",\n  \"destination\": \"Miami, FL, USA\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('The plan includes a route and fuel stops', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const journey = pm.response.json();",
+              "  pm.expect(journey.route.geometry.type).to.be.oneOf(['LineString', 'MultiLineString']);",
+              "  pm.expect(journey.fuel_stops).to.have.length.above(0);",
+              "  pm.expect(Number(journey.summary.estimated_total_purchase_cost_usd)).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat New York to Miami — reuse provider results",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/journeys/optimize/",
+        "description": "Send immediately after the previous successful request with Redis running.",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York City, NY, USA\",\n  \"destination\": \"Miami, FL, USA\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Redis supplies all provider results', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const diagnostics = pm.response.json().diagnostics;",
+              "  pm.expect(diagnostics.external_calls).to.eql(0);",
+              "  pm.expect(diagnostics.provider_cache_hits).to.eql(3);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid request — missing destination",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/journeys/optimize/",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Chicago, IL, USA\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('The API rejects missing input', () => {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

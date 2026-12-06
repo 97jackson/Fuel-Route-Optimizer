@@ -45,6 +45,17 @@ curl --fail http://127.0.0.1:8000/health/
 
 The web service uses Django's development server on port 8000, bound to the host loopback interface. `GET /health/` returns `{"status":"ok"}` when Django can handle requests. PostgreSQL and Redis are reachable within the Compose network. PostgreSQL uses a persistent volume and Redis uses a disposable cache.
 
+For the live refuelling demo, get the authorized enriched catalog and its adjacent manifest and place both under `data/curated/`. Set your own `GEOAPIFY_API_KEY` in `.env`, then run:
+
+```sh
+docker compose run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/data/curated:/app/data/curated:ro" \
+  web python manage.py import_fuel_stations --input data/curated/nyc-miami-enriched.jsonl
+docker compose up -d --force-recreate web
+```
+
+The health check, validation requests, and test suite work from a fresh clone. Valid live trips require a server-side Geoapify key. Trips that need refuelling also require the verified catalog.
+
 ## Tests in Compose
 
 ```sh
@@ -101,6 +112,35 @@ curl --fail-with-body http://127.0.0.1:8000/api/v1/journeys/optimize/ \
 The response includes map geometry, fuel stops, estimated detours, and additional fuel cost. A trip within the starting fuel range skips the catalog and returns an empty list of fuel stops. The current catalog is a verified pilot subset, so coverage varies by route. Restart Django after updating the catalog to rebuild the worker's station index.
 
 In one live New York–Miami run with six verified catalog stations, the API returned four stops and an estimated additional purchase cost of $269.50. The cold request made three Geoapify calls and the repeat request reused all three results from Redis. The estimate uses prices from the supplied CSV.
+
+## Postman demo
+
+Import the [Fuel Route Optimizer collection](postman/Fuel-Route-Optimizer.postman_collection.json). Its `base_url` defaults to `http://127.0.0.1:8000`.
+
+1. Run **Health check** to confirm Django is reachable.
+2. Run **Short trip — no fuel purchases** with Geoapify configured.
+3. Run **New York to Miami — plan fuel stops** after importing the verified catalog.
+4. Run **Repeat New York to Miami — reuse provider results** immediately afterward to check Redis reuse.
+5. Run **Invalid request — missing destination** to see the validation error.
+
+## Measure journey performance
+
+With PostgreSQL and Redis running, replay a saved feasibility response report locally. For trips that need fuel, import the matching station catalog first.
+
+```sh
+python manage.py benchmark_journeys \
+  --fixture data/reports/geoapify-phase0/g2-nyc-miami.json \
+  --output data/reports/benchmark-nyc-miami.json
+```
+
+The report records one first request, then 30 cold-cache and 30 warm-cache requests. Geoapify responses are replayed in memory, while PostgreSQL, Redis, and Django handle the rest of the request. P50 and P95 use nearest rank. Cold-cache requests use isolated Redis keys, and the benchmark cleans up its own keys.
+
+| Recorded route | Cold P50 / P95 | Warm P50 / P95 |
+|---|---:|---:|
+| Chicago → Milwaukee | 6.658 / 8.282 ms | 2.627 / 5.372 ms |
+| New York → Miami | 242.506 / 280.289 ms | 214.930 / 274.226 ms |
+
+These are single-process measurements from one Mac using saved provider responses and the six-station catalog. Live provider latency and larger catalogs can change the results.
 
 The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 
