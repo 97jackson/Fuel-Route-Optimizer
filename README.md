@@ -2,26 +2,40 @@
 
 A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout contains the project foundation. The journey endpoint, station catalog, and optimizer are later milestones.
 
-## Local Python setup
+## Environment setup
 
-Use the workspace virtual environment for Python development and tests that do not need PostgreSQL or Redis.
-
-```sh
-python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install --only-binary=:all: -r requirements.txt
-DJANGO_SECRET_KEY=development-only-test-key python -m pytest -q -m 'not integration'
-```
-
-## Run the full stack
-
-Use Docker with the Compose plugin for the full local stack and integration tests. Create a local `.env` from the template if one does not already exist.
+Create a local `.env` from the template if one does not already exist.
 
 ```sh
 cp -n .env.example .env
 ```
 
 Set `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD` in `.env` to independently generated values. For example, run `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'` separately for each value. The setup tests and process health endpoint work without a Geoapify key.
+
+## Native development on macOS
+
+Use Python 3.13, Homebrew PostgreSQL 17 and Redis, and the workspace virtual environment.
+
+```sh
+brew install postgresql@17 redis
+export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install --only-binary=:all: -r requirements.txt
+bash scripts/local-services.sh start
+set -a
+source .env
+set +a
+python manage.py migrate
+python -m pytest -q
+python manage.py runserver 127.0.0.1:8000
+```
+
+Native PostgreSQL listens on `127.0.0.1:55432` and Redis on `127.0.0.1:56379` with the example settings. The start command initializes the PostgreSQL cluster under `.local/` on first use. It creates the development database and a login with permission to create the separate pytest database. Run `bash scripts/local-services.sh stop` to stop both services. PostgreSQL data persists under `.local/postgres/`.
+
+## Run a fresh clone with Docker
+
+Use Docker with the Compose plugin to build and run the stack in containers. Compose uses its own database and cache service addresses.
 
 ```sh
 docker compose up -d --wait db redis
@@ -32,7 +46,7 @@ curl --fail http://127.0.0.1:8000/health/
 
 The web service uses Django's development server on port 8000, bound to the host loopback interface. `GET /health/` returns `{"status":"ok"}` when Django can handle requests. PostgreSQL and Redis are reachable within the Compose network. PostgreSQL uses a persistent volume and Redis uses a disposable cache.
 
-## Tests
+## Tests in Compose
 
 ```sh
 docker compose run --rm web python manage.py check
