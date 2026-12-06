@@ -1,6 +1,6 @@
 # Fuel Route Optimizer
 
-A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout contains the project foundation. The journey endpoint, station catalog, and optimizer are later milestones.
+A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout provides the project foundation, station schema, and offline CSV preparation. Coordinate enrichment, catalog loading, the journey endpoint, and the optimizer are later milestones.
 
 ## Environment setup
 
@@ -54,6 +54,17 @@ docker compose run --rm web python -m pytest -q -p no:cacheprovider
 ```
 
 The integration tests use PostgreSQL and Redis. Pytest-Django creates a separate test database, and the cache test uses a short-lived unique key. Run `docker compose stop` when finished to stop the containers and keep the PostgreSQL data.
+
+## Prepare the station dataset
+
+Load the environment as shown in the native setup section. These commands run offline and work without PostgreSQL, Redis, or a Geoapify key.
+
+```sh
+python manage.py audit_fuel_data --input fuel-prices-for-be-assessment.csv --output data/reports/audit.json
+python manage.py normalize_fuel_data --input fuel-prices-for-be-assessment.csv --output data/curated/normalized.jsonl
+```
+
+The audit contains source line numbers and quarantine reasons. Normalization produces one JSONL record per usable OPIS ID, including Canadian records for auditing. The adjacent `normalized.manifest.json` records the source hash, catalog hash, normalization version, and counts. The JSONL is deterministic for equivalent input rows. Station coordinates remain pending, and these commands prepare files for the later catalog load.
 
 The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 

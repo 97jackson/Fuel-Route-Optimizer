@@ -10,6 +10,8 @@
 
 **Phase 1 setup, 6 December 2026:** Jackson requested the initial scaffold. The project is named Fuel Route Optimizer. The local Compose stack built with pinned Python and dependency versions. Django's initial auth and content types migrations applied, and `manage.py check` found no issues. The first test run failed while loading the missing Django settings before the scaffold was written. After setup, three tests passed in Compose, covering the process health endpoint, PostgreSQL numeric values, and a Redis cache round trip. The published local health endpoint returned HTTP 200. [Setup and test commands](README.md)
 
+**Phase 1 station data, 6 December 2026:** Added the station and price observation models, their initial migration, and the offline audit and normalization commands. The command and model tests first failed against the missing functionality. The final suite passed all 15 tests against native PostgreSQL and Redis, and Django reported no missing migrations. The local dataset run produced 6,738 station records and 8,023 distinct per-station price observations from 8,151 source rows, with zero quarantined rows. Repeat normalization produced byte-identical JSONL and a matching manifest hash. The catalog, audit and provenance are kept with the local data. Coordinate enrichment and loading the enriched catalog remain later milestones. [Dataset commands](README.md#prepare-the-station-dataset)
+
 > This is the source of truth for the intended implementation, not a report of a completed application. All ten ADRs have been discussed and approved, with ADR-004 and ADR-005 explicitly conditional and ADR-007's optimality limited by ADR-008. The original CSV was reopened and audited for this document. No live routing/geocoding experiment, application implementation, automated test run or performance benchmark has been completed. Do not invent successful results or silently turn assumptions into facts.
 
 ## Contents
@@ -251,7 +253,7 @@ flowchart TD
     H --> I[Reload immutable worker snapshots]
 ```
 
-Recommended management command interface (implementation detail, not yet executable):
+The audit and normalization commands are available. The enrichment and catalog import commands below describe the planned interface.
 
 ```bash
 python manage.py audit_fuel_data --input data/raw/fuel-prices-for-be-assessment.csv --output data/reports/audit.json
