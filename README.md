@@ -27,7 +27,7 @@ python -m pip install --only-binary=:all: -r requirements.txt
 bash scripts/local-services.sh start
 python manage.py migrate
 python -m pytest -q
-python manage.py runserver 127.0.0.1:8000
+python manage.py runserver
 ```
 
 Native PostgreSQL listens on `127.0.0.1:55432` and Redis on `127.0.0.1:56379` with the example settings. The start command initializes the PostgreSQL cluster under `.local/` on first use. It creates the development database and a login with permission to create the separate pytest database. Run `bash scripts/local-services.sh stop` to stop both services. PostgreSQL data persists under `.local/postgres/`.
