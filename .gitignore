@@ -13,3 +13,4 @@ __pycache__/
 /data/reports/
 # Local feasibility evidence contains source data excerpts.
 /PHASE_0_FEASIBILITY.md
+.vscode

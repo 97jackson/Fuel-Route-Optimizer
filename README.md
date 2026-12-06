@@ -1,6 +1,6 @@
 # Fuel Route Optimizer
 
-A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout contains the project foundation. The journey endpoint, station catalog, and optimizer are later milestones.
+A Django REST Framework backend for planning fuel purchases along a fixed US driving route. This checkout provides the project foundation, station schema, offline CSV preparation, fixed-route fuel optimizer, and a Geoapify adapter that resolves text locations and gets driving routes. Station coordinate enrichment, catalog loading, and the journey endpoint remain in development.
 
 ## Environment setup
 
@@ -11,6 +11,8 @@ cp -n .env.example .env
 ```
 
 Set `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD` in `.env` to independently generated values. For example, run `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'` separately for each value. The setup tests and process health endpoint work without a Geoapify key.
+
+Django loads the project-root `.env` automatically. Variables already set in your terminal or by Docker Compose take precedence.
 
 ## Native development on macOS
 
@@ -23,9 +25,6 @@ python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install --only-binary=:all: -r requirements.txt
 bash scripts/local-services.sh start
-set -a
-source .env
-set +a
 python manage.py migrate
 python -m pytest -q
 python manage.py runserver 127.0.0.1:8000
@@ -54,6 +53,17 @@ docker compose run --rm web python -m pytest -q -p no:cacheprovider
 ```
 
 The integration tests use PostgreSQL and Redis. Pytest-Django creates a separate test database, and the cache test uses a short-lived unique key. Run `docker compose stop` when finished to stop the containers and keep the PostgreSQL data.
+
+## Prepare the station dataset
+
+These commands run offline and work without PostgreSQL, Redis, or a Geoapify key.
+
+```sh
+python manage.py audit_fuel_data --input fuel-prices-for-be-assessment.csv --output data/reports/audit.json
+python manage.py normalize_fuel_data --input fuel-prices-for-be-assessment.csv --output data/curated/normalized.jsonl
+```
+
+The audit contains source line numbers and quarantine reasons. Normalization produces one JSONL record per usable OPIS ID, including Canadian records for auditing. The adjacent `normalized.manifest.json` records the source hash, catalog hash, normalization version, and counts. The JSONL is deterministic for equivalent input rows. Station coordinates remain pending, and these commands prepare files for the later catalog load.
 
 The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 

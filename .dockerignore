@@ -7,4 +7,5 @@
 !fuel_planner/**/*.py
 !tests/
 !tests/**/*.py
+!tests/fixtures/geoapify/*.json
 !pyproject.toml

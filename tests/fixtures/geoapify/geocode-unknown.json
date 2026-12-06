@@ -1,0 +1,69 @@
+{
+  "results": [
+    {
+      "formatted": "Spot!, Avenida Isaco Abitbol, Itaembé Miní, N3300 GBF Posadas, Argentina",
+      "lon": -55.9510432,
+      "lat": -27.3995303,
+      "state_code": "N",
+      "country_code": "ar",
+      "place_id": "51a68a98c8bbf94bc059d542249e47663bc0f00103f901e9dcb51701000000c0020192030553706f7421e203236f70656e7374726565746d61703a76656e75653a6e6f64652f34363932373631383333",
+      "result_type": "amenity",
+      "rank": {
+        "confidence": 0.045913682277318645,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "SJ, Jamaica",
+      "lon": -77.79106,
+      "lat": 18.47869,
+      "state_code": "SJ",
+      "country_code": "jm",
+      "place_id": "511f4b1fbaa07253c05918ec866d8b7a3240c0020992030b53706f742056616c6c6579e2031867656f6e616d65733a636f756e74793a3131343935363436",
+      "result_type": "county",
+      "rank": {
+        "confidence": 0,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "Spot Bay",
+      "lon": -79.74592,
+      "lat": 19.75433,
+      "state_code": null,
+      "country_code": null,
+      "place_id": "51ab5b3d27bdef53c059456458c51bc13340c0020892030853706f7420426179e2031967656f6e616d65733a6c6f63616c6974793a33353830353130",
+      "result_type": "city",
+      "rank": {
+        "confidence": 0,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "証明写真機ID-Spot, Wada Fukuizumi Line, Nishi Ward, Sakai, OS 590-0078, Japan",
+      "lon": 135.4656562,
+      "lat": 34.5128114,
+      "state_code": "OS",
+      "country_code": "jp",
+      "place_id": "51c0c5d4a7e6ee6040590b02d0cda3414140f00103f901b04391f702000000c00201920316e8a8bce6988ee58699e79c9fe6a99f49442d53706f74e203246f70656e7374726565746d61703a76656e75653a6e6f64652f3132373433343236393932",
+      "result_type": "amenity",
+      "rank": {
+        "confidence": 0,
+        "match_type": "full_match"
+      }
+    },
+    {
+      "formatted": "V-Spot, Rods Road, Black Rock City, NV, United States of America",
+      "lon": -119.2131304,
+      "lat": 40.778123,
+      "state_code": "NV",
+      "country_code": "us",
+      "place_id": "512372b0eda3cd5dc059f9a1d28899634440f00103f9012a1cf64203000000c00201920306562d53706f74e203246f70656e7374726565746d61703a76656e75653a6e6f64652f3134303038333237323130",
+      "result_type": "amenity",
+      "rank": {
+        "confidence": 0,
+        "match_type": "full_match"
+      }
+    }
+  ]
+}

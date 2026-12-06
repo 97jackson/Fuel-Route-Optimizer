@@ -10,6 +10,14 @@
 
 **Phase 1 setup, 6 December 2026:** Jackson requested the initial scaffold. The project is named Fuel Route Optimizer. The local Compose stack built with pinned Python and dependency versions. Django's initial auth and content types migrations applied, and `manage.py check` found no issues. The first test run failed while loading the missing Django settings before the scaffold was written. After setup, three tests passed in Compose, covering the process health endpoint, PostgreSQL numeric values, and a Redis cache round trip. The published local health endpoint returned HTTP 200. [Setup and test commands](README.md)
 
+**Phase 1 station data, 6 December 2026:** Added the station and price observation models, their initial migration, and the offline audit and normalization commands. The command and model tests first failed against the missing functionality. The final suite passed all 15 tests against native PostgreSQL and Redis, and Django reported no missing migrations. The local dataset run produced 6,738 station records and 8,023 distinct per-station price observations from 8,151 source rows, with zero quarantined rows. Repeat normalization produced byte-identical JSONL and a matching manifest hash. The catalog, audit and provenance are kept with the local data. Coordinate enrichment and loading the enriched catalog remain later milestones. [Dataset commands](README.md#prepare-the-station-dataset)
+
+**Phase 2 optimizer, 6 December 2026:** Tests failed to collect before the domain implementation existed. The fixed-route greedy implementation passed 22 optimizer tests, including comparison with an independent exhaustive solver on 400 seeded integer-aligned routes. The full suite passed 37 tests using native PostgreSQL and Redis. The optimizer compares Decimal metres equivalent to fuel above reserve and divides by metres per gallon to produce quantities and costs. This avoids cumulative division error in the reachability checks. Provider contracts, station coordinate enrichment and detour revalidation remain separate implementation steps.
+
+**Phase 2 routing adapter, 6 December 2026:** The adapter takes two known coordinates and converts one Geoapify response into ordered route legs, step spans and a Decimal road distance. It records region uncertainty when country metadata is absent and rejects known unsupported crossings. The parser allows up to 1 m per step or leg for cumulative provider rounding and preserves the provider distances for later projection. Twelve adapter tests passed and the full suite passed 51 tests. Replaying six earlier live responses accepted the five US routes and rejected the Detroit–Buffalo Canadian crossing. These checks used local responses and made no new live calls. Text location lookup and API wiring remain pending.
+
+**Phase 2 endpoint resolution, 6 December 2026:** The same Geoapify client now resolves free-text endpoints through a separate geocoding contract. The initial matching policy requires a full match with confidence at least 0.95 for a routable location type. It collapses duplicate results at the same coordinates and rejects competing credible matches. The supported endpoints are in the contiguous states or DC. Replaying two saved city lookups followed by routing used exactly three mock requests. Twelve new geocoding tests passed, and the full suite passed 63 tests against native PostgreSQL and Redis. Station enrichment and the HTTP journey endpoint remain pending.
+
 > This is the source of truth for the intended implementation, not a report of a completed application. All ten ADRs have been discussed and approved, with ADR-004 and ADR-005 explicitly conditional and ADR-007's optimality limited by ADR-008. The original CSV was reopened and audited for this document. No live routing/geocoding experiment, application implementation, automated test run or performance benchmark has been completed. Do not invent successful results or silently turn assumptions into facts.
 
 ## Contents
@@ -251,7 +259,7 @@ flowchart TD
     H --> I[Reload immutable worker snapshots]
 ```
 
-Recommended management command interface (implementation detail, not yet executable):
+The audit and normalization commands are available. The enrichment and catalog import commands below describe the planned interface.
 
 ```bash
 python manage.py audit_fuel_data --input data/raw/fuel-prices-for-be-assessment.csv --output data/reports/audit.json
