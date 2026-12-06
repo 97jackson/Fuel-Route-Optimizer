@@ -142,6 +142,28 @@ The report records one first request, then 30 cold-cache and 30 warm-cache reque
 
 These are single-process measurements from one Mac using saved provider responses and the six-station catalog. Live provider latency and larger catalogs can change the results.
 
+## Record the assessment demo
+
+Before recording, start the native services and Django, or start the Docker stack. Confirm the verified New York–Miami catalog is imported. Import the [Postman collection](postman/Fuel-Route-Optimizer.postman_collection.json) and run **Health check**. Keep credentials and the raw CSV out of the recording.
+
+| Time | Show | Say |
+|---|---|---|
+| 0:00–0:30 | README and the journey request | “You give the API a start and a destination. Geoapify supplies the driving route. The vehicle starts with a full 50-gallon tank and gets 10 miles per gallon, so it can drive up to 500 miles before refuelling.” |
+| 0:30–1:30 | **New York to Miami — plan fuel stops** in Postman. Expand `summary` and one item in `fuel_stops`. | “This is the road route from Geoapify. The app checks verified stations within two miles of it and works out where to buy fuel and how much to buy. This run shows the number of stops and the estimated cost of the fuel purchased during the trip.” |
+| 1:30–2:00 | Repeat the request. Compare `diagnostics.external_calls`. | “Redis saves the address lookups and road route. The repeat can reuse all three, while the app runs the fuel calculation again. The first request can already be warm if I ran it during setup.” |
+| 2:00–3:25 | Open the four code files listed below. | “The import prepares station prices and PostgreSQL stores the verified stations. The service calls the parts in order. The optimizer looks ahead for the first cheaper station it can reach, then buys only the fuel needed to get there. The detour check adds the estimated distance to each chosen station and back, then checks the fuel again.” |
+| 3:25–4:10 | Tests and the benchmark table in this README. | “The automated suite passed 107 tests. I also ran the Postman collection against a fresh Docker setup. The benchmark replays saved Geoapify responses, so it measures app work separately from the live network.” |
+| 4:10–4:40 | The coverage warning and Docker instructions. | “The demo catalog has six verified stations for this corridor. Other routes may have gaps. Detours are estimates, and the fuel prices come from the supplied CSV.” |
+
+For the code walkthrough, open these files in order:
+
+1. [Station import command](fuel_planner/management/commands/import_fuel_stations.py) reads the verified catalog and saves it.
+2. [Journey service](fuel_planner/services/journey_planning.py) calls address lookup, routing, station search, and fuel planning.
+3. [Fuel optimizer](fuel_planner/domain/optimizer.py) decides how much fuel to buy at each stop.
+4. [Detour estimator](fuel_planner/spatial/detour_estimator.py) accounts for leaving and returning to the route.
+
+A verified live run returned four stops and $269.50 in estimated additional fuel purchases. Use the values on screen during the recording.
+
 The design uses a thin Django REST Framework API, a service layer, and a fuel optimizer that runs independently of Django. Geoapify provides road routes, PostgreSQL stores station data, and Redis caches route and location lookups. The initial scaffold provides the runtime configuration and process health endpoint. [Technical design](TECHNICAL_DESIGN.md)
 
 Keep the supplied assessment CSV, the detailed feasibility report, provider response files, and credentials local.

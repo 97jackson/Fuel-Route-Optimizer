@@ -954,13 +954,14 @@ No authentication requirement in assessment; local/demo endpoint may be unauthen
 
 - [ ] Source code in GitHub with clean structure and pinned dependencies; repository permissions match employer instructions.
 - [ ] `TECHNICAL_DESIGN.md` updated with final ADR evidence, implementation deviations and verified results. It remains a design/interview reference, not a fabricated completion report.
-- [ ] README: problem, assumptions, architecture, setup, environment, data lifecycle, API examples, tests, actual performance and limitations.
-- [ ] Reproducible data audit, normalized/enriched manifest, accepted/uncertain/unresolved counts, attribution and permission-compliant data handling.
-- [ ] Actual working API: short zero-purchase route and a genuine multi-stop/long route if validated coverage permits; valid map-ready geometry, station markers and fuel cost.
-- [ ] Postman collection or documented curl commands with local base URL, no API keys in exported collection.
-- [ ] Unit, integration, contract and API tests pass or failures are explicitly documented; live feasibility and benchmark reports labeled.
-- [ ] Verify external call count on cold and warm requests; cache degradation demo/test; no made-up numbers.
-- [ ] Clean checkout/setup on reviewer-like environment; migrations, import, service startup, no hidden local paths or credentials.
+- [x] README documents the problem, setup, API, station-data workflow, tests, measurements, and pilot coverage.
+- [x] Reproducible CSV audit, normalization manifest, local reviewed-coordinate evidence, and attributed routing responses.
+- [x] Live API verified for a short zero-purchase route and the four-stop New York–Miami demo, with geometry, station markers, and fuel cost.
+- [x] Postman collection and curl example for localhost. The collection passed all five Newman checks.
+- [x] Unit, integration, provider contract, and API tests passed. Live smoke tests and offline benchmark reports are labeled separately.
+- [x] Live cold/warm call counts verified. An automated test exercises cache degradation.
+- [x] Fresh Docker setup verified for migrations, tests, service startup, and a read-only mount for importing the authorized enriched catalog.
+- [ ] Confirm how the reviewer can obtain the assessment data and the reviewed coordinate evidence for the multi-stop demo.
 - [ ] Loom recording <=5 minutes (per discussed requirement), actual API response and concise code walkthrough; check video accessibility before sending.
 - [ ] Recheck exact original assessment deadline and submission instructions; submit requested links, not excessive unrelated files.
 
@@ -975,16 +976,16 @@ No authentication requirement in assessment; local/demo endpoint may be unauthen
 | 3:30–4:20 | Show tests, verified data audit and actual cold/warm benchmark results |
 | 4:20–4:55 | State limits: incomplete geocoding if applicable, no verified road detours/global detour optimum; GitHub and setup |
 
-This is a suggested outline, not recorded video. Don't spend the demo explaining every ADR or show secrets. If actual measured performance differs from expectations, explain findings rather than edit the evidence.
+The [recording walkthrough](README.md#record-the-assessment-demo) includes the Postman requests, the four files to show, and a script timed to about four minutes and forty seconds. Recording and verifying the Loom link remain open.
 
 ## 15. Risks, limitations and open questions
 
 | Risk / unresolved item | Impact | Mitigation / owner action |
 |---|---|---|
-| G1 Geoapify station matching not performed | High: coordinates absent and many exit addresses | Run 100-ID sample, validate identities, targeted fallback; approve ADR-004 only on evidence |
-| G2 actual routing not performed | High: provider limits, geometry and credits unverified | Test real routes including coast-to-coast and border case, record sanitized fixtures |
+| G1 batch matching fell below the gate | High: six of 100 candidates were corroborated in the first-pass review | The manual fallback verified a six-station demo corridor. Bulk enrichment still needs improved matching and approval |
+| G2 runtime routing validated on sampled routes | Low for the demo. Maximum route distance and billed credits still need account evidence | Six live routes returned geometry, including the coast-to-coast and Canadian-crossing cases |
 | Daily free credits insufficient for single-day enrichment | High: at least 3,313 item credits before overhead | Start early across quota periods, resume, partial catalog transparent if necessary |
-| Missing API key / account access | High: cannot run live provider tests | Jackson supplies key locally; never request key in public docs or commit |
+| Reviewer needs their own Geoapify key | Live requests require provider credentials | Configure the key locally. The Compose test suite and health check run without a key |
 | Data licensing unknown | High: public repository may expose proprietary data | Confirm employer and provider permissions; synthetic fixtures and local import if restricted |
 | Catalog sparse or unresolved in regions | High: valid road trip may yield coverage error | Report actual coverage, no fabricated stations, test representative corridors |
 | Detour approximation | High: selected station may be inaccessible or actual distance greater | Clear API warnings; model inbound/outbound fuel; distinguish validation failure from global infeasibility |
@@ -996,7 +997,7 @@ This is a suggested outline, not recorded video. Don't spend the demo explaining
 | Per-worker catalog refresh | Medium: inconsistent prices between workers after import | Atomic import, version manifest, restart workers; no complete fuel plan cache |
 | Redis outage or concurrent misses | Medium: additional external calls/latency | Graceful fallback, <=3 attempts per request, bounded timeouts and logs |
 | Latest Django/DRF dependency compatibility | Medium | Verify versions, lock and run tests early; document any necessary changes |
-| No live performance results yet | Medium | Measure and report actual data; no invented SLA or benchmark |
+| Live measurements cover a small sample | Medium: sample cannot support a live latency percentile | Keep the measured live smoke tests separate from the 30-sample replay results |
 | Original assessment full text/deadline not rechecked | Medium | Jackson checks invitation before implementation/submission |
 
 The approved design intentionally does not solve exact road-network detours or globally optimize all possible routes. A future improvement could use a routing matrix for candidate road access and an exact detour-aware optimizer, but that changes the call budget, cost model and algorithm. Another future migration is PostGIS for database-native spatial queries and larger/frequently updated shared catalogs. Neither is MVP. Retain the conditional status of provider decisions until actual evidence is obtained. No actual implementation, live enrichment, road-access validation, benchmark or regression run has been performed at design baseline.
