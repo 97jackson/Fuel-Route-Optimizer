@@ -3,7 +3,7 @@
 **Technical design, implementation specification and interview reference**\
 **Prepared for:** Jackson Patrick\
 **Design baseline:** 6 December 2026\
-**Status:** Design decisions approved. Provider decisions remain conditional pending review.\
+**Status:** Backend implemented and verified with a six-station pilot catalog. Wider station coverage and submission checks remain open.\
 **Audience:** Codex (implementation agent), Jackson (architecture owner), and technical reviewers
 
 **Phase 0 evidence, 6 December 2026:** The CSV audit and dependency checks passed. G2 returned all six live routes, including a coast-to-coast route and a route with Canadian crossings. G1 reviewed 100 candidates and accepted six with independent identity corroboration. ADR-004 and ADR-005 remain conditional pending review. The detailed feasibility report is kept with the local assessment files.
@@ -32,7 +32,7 @@
 
 **Phase 5 benchmark, 6 December 2026:** The benchmark replays saved provider responses through the Django endpoint in a single process. Each route had three warm-up requests before the 30 cold-cache samples and one cache-priming request before the 30 warm-cache samples. Cold samples each made three calls to the mock transport and warm samples made zero. The first New York–Miami request used one database query. Later requests reused the index and made zero queries. Long-route station search took about 197 ms at the median with six accepted stations, and the warm total had a P95 of 274.226 ms. These measurements exclude live provider and client-server network latency. Dense catalog and multi-worker performance remain unmeasured. The full suite passed 107 tests. [Benchmark commands and results](README.md#measure-journey-performance)
 
-> This is the source of truth for the intended implementation, not a report of a completed application. All ten ADRs have been discussed and approved, with ADR-004 and ADR-005 explicitly conditional and ADR-007's optimality limited by ADR-008. The original CSV was reopened and audited for this document. No live routing/geocoding experiment, application implementation, automated test run or performance benchmark has been completed. Do not invent successful results or silently turn assumptions into facts.
+**Submission audit, 7 December 2026:** GitHub `main` contained the same files as the tested checkout. All 107 tests passed against local PostgreSQL and Redis, `manage.py check` reported no issues, and the running local server returned HTTP 200 from `/health/`. The earlier live API run, Docker verification and replay benchmarks above describe the six-station pilot. ADR-004 and ADR-005 retain their conditional status. ADR-007's fixed-route optimality remains subject to the detour scope in ADR-008.
 
 ## Contents
 
@@ -952,8 +952,8 @@ No authentication requirement in assessment; local/demo endpoint may be unauthen
 
 ### 14.3 Deliverable checklist
 
-- [ ] Source code in GitHub with clean structure and pinned dependencies; repository permissions match employer instructions.
-- [ ] `TECHNICAL_DESIGN.md` updated with final ADR evidence, implementation deviations and verified results. It remains a design/interview reference, not a fabricated completion report.
+- [x] Source code and pinned dependencies published on GitHub `main`.
+- [x] Technical design updated with implementation evidence, measured results and remaining scope limits.
 - [x] README documents the problem, setup, API, station-data workflow, tests, measurements, and pilot coverage.
 - [x] Reproducible CSV audit, normalization manifest, local reviewed-coordinate evidence, and attributed routing responses.
 - [x] Live API verified for a short zero-purchase route and the four-stop New York–Miami demo, with geometry, station markers, and fuel cost.
@@ -961,9 +961,15 @@ No authentication requirement in assessment; local/demo endpoint may be unauthen
 - [x] Unit, integration, provider contract, and API tests passed. Live smoke tests and offline benchmark reports are labeled separately.
 - [x] Live cold/warm call counts verified. An automated test exercises cache degradation.
 - [x] Fresh Docker setup verified for migrations, tests, service startup, and a read-only mount for importing the authorized enriched catalog.
-- [ ] Confirm how the reviewer can obtain the assessment data and the reviewed coordinate evidence for the multi-stop demo.
+- [ ] If the reviewer needs to repeat the live multi-stop demo, confirm an authorized way to share the enriched catalog and its manifest.
 - [ ] Loom recording <=5 minutes (per discussed requirement), actual API response and concise code walkthrough; check video accessibility before sending.
-- [ ] Recheck exact original assessment deadline and submission instructions; submit requested links, not excessive unrelated files.
+- [ ] Confirm the deadline, repository visibility requirements and submission instructions against the original invitation.
+
+Share the GitHub repository link so the interviewer can review `main` and run the automated tests using the README. A live request also requires a Geoapify key. A live trip that needs fuel stops requires the enriched catalog and its manifest. The recording can show the live multi-stop trip with the locally imported catalog. Share those files privately if the interviewer needs to rerun that trip and sharing is authorized.
+
+The pilot demonstrates New York–Miami. Routes with too few verified stations can return a coverage error. If the original invitation expects working fuel plans across many US routes, expand the catalog using the existing review and import commands. Verify station identities and coordinates against source listings, then test several long routes in different regions.
+
+The approved scope returns GeoJSON for the route and station coordinates for pins. If the original invitation requires a visible map, confirm that requirement before adding a map view. A cold request uses two address lookups and one driving-route request. Check the invitation for the exact call limit before changing the provider workflow.
 
 ### 14.4 Suggested Loom outline (target under five minutes)
 
