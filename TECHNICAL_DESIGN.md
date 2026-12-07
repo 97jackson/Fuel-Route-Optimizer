@@ -628,7 +628,7 @@ Normalize and enrich before entering transaction. Validate all artifacts. Use `t
 
 ### 9.3 Numeric precision and API rounding
 
-Source precision retained exactly; calculated mean quantized once to 12 decimal places using ROUND_HALF_EVEN. This precision/rounding choice is a proposed consolidation detail filling an earlier open item. Domain uses Decimal and sufficient precision; no float price conversion. Final total = sum unrounded per-stop costs rounded once to cents using ROUND_HALF_UP (explicit presentation choice; verify owner preference if changed). Per-stop display costs may round individually, causing a cent discrepancy. Expose `rounding_adjustment_usd = rounded_total - sum(displayed_stop_costs)` so totals reconcile transparently; no arbitrary price change. Alternatively reconcile through an explicitly documented allocation, but do not silently overwrite arithmetic. Represent monetary/quantity decimals as JSON strings, with units in field names; coordinate pairs are JSON numeric values for GeoJSON. Example quantities 6 decimal places and distances 3 decimal miles for presentation; do not use them to validate internal feasibility. If a displayed plan appears to violate constraints by tiny rounding, explain display precision and test it.
+Source precision retained exactly; calculated mean quantized once to 12 decimal places using ROUND_HALF_EVEN. This precision/rounding choice is a proposed consolidation detail filling an earlier open item. Domain uses Decimal and sufficient precision; no float price conversion. Final total = sum unrounded per-stop costs rounded once to cents using ROUND_HALF_UP (explicit presentation choice; verify owner preference if changed). Per-stop display costs may round individually, causing a cent discrepancy. When the difference is nonzero, expose `rounding_adjustment_usd = rounded_total - sum(displayed_stop_costs)` so totals reconcile; no arbitrary price change. Alternatively reconcile through an explicitly documented allocation, but do not silently overwrite arithmetic. Represent monetary/quantity decimals as JSON strings, with units in field names; coordinate pairs are JSON numeric values for GeoJSON. Example quantities 6 decimal places and distances 3 decimal miles for presentation; do not use them to validate internal feasibility. If a displayed plan appears to violate constraints by tiny rounding, explain display precision and test it.
 
 ## 10. REST API contract
 
@@ -649,47 +649,16 @@ Both fields required nonempty strings, trim exterior whitespace, reject null, bl
 
 | Field | Type / semantics |
 |---|---|
-| `request_id` | string, correlation ID |
-| `origin`, `destination` | objects: original/normalized label, coordinate `[lon,lat]`, country/state if verified |
-| `route` | object: `geometry` valid GeoJSON, `distance_miles` decimal string, `duration_seconds` nullable number, provider, `region_validation`, attribution |
-| `vehicle` | object: tank capacity, MPG, starting fuel, reserve, maximum range (decimal strings) |
-| `fuel_stops` | ordered array of positive purchases; source OPIS ID, occurrence ID, name/address/city/state, station and projected coordinates, base route position/offset, inbound leg miles, arrival/purchase/departure fuel, effective price, purchase cost |
-| `summary` | base and modeled total miles, modeled detour miles, consumed/purchased/remaining gallons, selected count, `base_model_minimum_purchase_cost_usd`, `estimated_total_purchase_cost_usd`, rounding adjustment |
-| `assumptions` | explicit fixed route, full starting tank, initial fuel excluded, partial fills, price unit/type/timestamp uncertainty, corridor, detour approximation |
-| `warnings` | structured `{code, message}` entries; actual access not verified, no detour-global-optimality, incomplete station coverage if applicable, region uncertainty if applicable |
-| `dataset` | version/source hash and accepted/total US counts when available |
-| `diagnostics` | optional non-sensitive attempted external calls/cache indicators and timing for demo/benchmark; no raw secret data |
+| `request_id` | String used to find the request in the server log |
+| `origin`, `destination` | Resolved location labels |
+| `route` | GeoJSON `geometry`, base `distance_miles` as a decimal string, and nullable `duration_seconds` |
+| `fuel_stops` | Ordered list of positive purchases. Each stop includes the name, address, city, state, coordinates, position along the route, price per gallon, gallons to purchase, and cost |
+| `summary` | Estimated total miles including detours, estimated gallons used, gallons purchased, and `estimated_fuel_purchase_cost_usd`. If individual stop costs round differently from the total, `rounding_adjustment_usd` gives the difference |
+| `warnings` | Present when applicable. Structured code and message for estimated station access, undated prices, partial catalog coverage, or unverified route countries |
 
-The following is a **synthetic illustrative response** for section 7.5, not actual map coordinates or a Geoapify result. Geometry and station markers are illustrative placeholders chosen for schema demonstration only, not consistent geographic evidence for the hypothetical distances. Real output must use provider-supplied geometry and validated station coordinates.
+Return an empty fuel-stop list when the trip requires no purchases. Identical locations return a zero-distance GeoJSON Point. The route shows the provider's road geometry, with station coordinates supplied separately. Station access and detours are estimates. Show provider and data-source credit beside the route example or map.
 
-```json
-{
-  "request_id": "example-only",
-  "origin": {"label": "Example origin", "coordinate": [-90.0, 40.0], "country_code": "US"},
-  "destination": {"label": "Example destination", "coordinate": [-100.0, 35.0], "country_code": "US"},
-  "route": {
-    "geometry": {"type": "LineString", "coordinates": [[-90.0,40.0],[-94.0,38.0],[-98.0,36.0],[-100.0,35.0]]},
-    "distance_miles": "1100.000", "duration_seconds": null,
-    "provider": "example", "region_validation": "not_verified",
-    "attribution": []
-  },
-  "vehicle": {"capacity_gallons":"50.000000", "efficiency_mpg":"10", "initial_fuel_gallons":"50.000000", "reserve_gallons":"0.000000", "maximum_range_miles":"500.000"},
-  "fuel_stops": [
-    {"opis_id": 10001, "occurrence_id":"10001:0", "name":"Example B", "address":"Example address", "city":"Example city", "state":"MO",
-     "coordinate":[-94.01,38.0], "projected_coordinate":[-94.0,38.0], "route_position_miles":"400.000", "offset_miles":"1.000",
-     "inbound_leg_miles":"401.000", "arrival_fuel_gallons":"9.900000", "purchase_gallons":"30.250000", "departure_fuel_gallons":"40.150000", "price_usd_per_gallon":"3.100000000000", "purchase_cost_usd":"93.78"},
-    {"opis_id":10002, "occurrence_id":"10002:0", "name":"Example D", "address":"Example address", "city":"Example city", "state":"KS",
-     "coordinate":[-98.005,36.0], "projected_coordinate":[-98.0,36.0], "route_position_miles":"800.000", "offset_miles":"0.500",
-     "inbound_leg_miles":"401.500", "arrival_fuel_gallons":"0.000000", "purchase_gallons":"30.050000", "departure_fuel_gallons":"30.050000", "price_usd_per_gallon":"2.900000000000", "purchase_cost_usd":"87.15"}
-  ],
-  "summary": {"base_distance_miles":"1100.000", "estimated_detour_miles":"3.000", "estimated_total_distance_miles":"1103.000", "estimated_fuel_consumed_gallons":"110.300000", "fuel_purchased_gallons":"60.300000", "remaining_fuel_gallons":"0.000000", "selected_stop_count":2, "base_model_minimum_purchase_cost_usd":"180.00", "estimated_total_purchase_cost_usd":"180.92", "rounding_adjustment_usd":"-0.01"},
-  "assumptions": {"optimization_scope":"fixed_route", "initial_fuel_cost_included":false, "partial_refuelling":true, "price_unit":"USD_per_US_gallon_assumed", "fuel_type":"unspecified", "price_timestamp":null, "corridor_radius_miles":"2.000", "detour_model":"twice_geometric_offset", "detour_aware_global_optimality":false},
-  "warnings": [{"code":"ESTIMATED_DETOURS", "message":"Actual road access and mileage are not verified."}, {"code":"ESTIMATED_PRICES", "message":"Prices are normalized CSV observations without timestamps."}],
-  "dataset": {"version":"example-only", "accepted_us_stations":null, "total_us_stations":null}
-}
-```
-
-Check arithmetic: $93.775 rounds to $93.78, $87.145 rounds to $87.15; exact sum $180.920 rounds to $180.92; adjustment -$0.01. Map client draws base route as line(s) and stops as points. No actual navigable detour geometry. Return `fuel_stops: []` for a no-purchase trip, not null. For identical locations use a documented zero-distance geometry representation (e.g. valid GeoJSON Point at origin); never emit an invalid one-coordinate LineString. Keep route geometry type documented and tested.
+Keep fixed vehicle and modeling assumptions in this design and the README. The request log reports a UTC timestamp, request ID, HTTP status, and server response time. Successful plans also log provider, region validation, calls, cache hits, planning time, and the catalog version and count when a catalog is used. The response time starts at view dispatch and ends after rendering. It excludes client transfer time. The benchmark counts calls at the mock transport boundary.
 
 ### 10.3 Errors and HTTP mapping
 

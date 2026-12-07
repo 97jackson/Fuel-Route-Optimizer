@@ -109,7 +109,11 @@ curl --fail-with-body http://127.0.0.1:8000/api/v1/journeys/optimize/ \
   --data '{"start":"New York City, NY, USA","destination":"Miami, FL, USA"}'
 ```
 
-The response includes map geometry, fuel stops, estimated detours, and additional fuel cost. A trip within the starting fuel range skips the catalog and returns an empty list of fuel stops. The current catalog is a verified pilot subset, so coverage varies by route. Restart Django after updating the catalog to rebuild the worker's station index.
+The response includes map geometry, fuel stops, total distance with estimated detours, and estimated fuel purchase cost. A trip within the starting fuel range skips the catalog and returns an empty list of fuel stops. The current catalog is a verified pilot subset, so coverage varies by route. Restart Django after updating the catalog to rebuild the worker's station index.
+
+The planner assumes a full 50-US-gallon tank at 10 MPG, giving a 500-mile starting range. It plans purchases along the provider's driving route, checks verified stations within two miles, and allows partial refuelling. `summary.estimated_fuel_purchase_cost_usd` covers fuel bought during the trip, using the supplied CSV prices. Prices have no timestamp or specified fuel type. The total distance includes any estimated station detours. When rounded stop costs differ from the rounded total, `summary.rounding_adjustment_usd` gives the difference.
+
+Route data powered by [Geoapify](https://www.geoapify.com/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 In one live New York–Miami run with six verified catalog stations, the API returned four stops and an estimated additional purchase cost of $269.50. The cold request made three Geoapify calls and the repeat request reused all three results from Redis. The estimate uses prices from the supplied CSV.
 
@@ -120,8 +124,10 @@ Import the [Fuel Route Optimizer collection](postman/Fuel-Route-Optimizer.postma
 1. Run **Health check** to confirm Django is reachable.
 2. Run **Short trip — no fuel purchases** with Geoapify configured.
 3. Run **New York to Miami — plan fuel stops** after importing the verified catalog.
-4. Run **Repeat New York to Miami — reuse provider results** immediately afterward to check Redis reuse.
+4. Run **Repeat New York to Miami — reuse provider results** to compare the fuel plan. Find its `request_id` in the Django terminal or `docker compose logs web` and check for `0 calls, 3 cache hits`.
 5. Run **Invalid request — missing destination** to see the validation error.
+
+Each journey request logs an indented summary with the UTC timestamp, HTTP status, and request ID. Successful plans include the route, catalog, provider calls, cache hits, and planning time. **Response time** is measured in milliseconds from entry into the Django view through JSON rendering. **Planning time** measures the journey service. Postman's timing also includes the HTTP connection and transfer.
 
 ## Measure journey performance
 
@@ -150,7 +156,7 @@ Before recording, start the native services and Django, or start the Docker stac
 |---|---|---|
 | 0:00–0:30 | README and the journey request | “You give the API a start and a destination. Geoapify supplies the driving route. The vehicle starts with a full 50-gallon tank and gets 10 miles per gallon, so it can drive up to 500 miles before refuelling.” |
 | 0:30–1:30 | **New York to Miami — plan fuel stops** in Postman. Expand `summary` and one item in `fuel_stops`. | “This is the road route from Geoapify. The app checks verified stations within two miles of it and works out where to buy fuel and how much to buy. This run shows the number of stops and the estimated cost of the fuel purchased during the trip.” |
-| 1:30–2:00 | Repeat the request. Compare `diagnostics.external_calls`. | “Redis saves the address lookups and road route. The repeat can reuse all three, while the app runs the fuel calculation again. The first request can already be warm if I ran it during setup.” |
+| 1:30–2:00 | Repeat the request and find its request ID in the server log. | “Redis saves the address lookups and road route. The repeat can reuse all three, while the app runs the fuel calculation again. The log shows the call count and server-side response time.” |
 | 2:00–3:25 | Open the four code files listed below. | “The import prepares station prices and PostgreSQL stores the verified stations. The service calls the parts in order. The optimizer looks ahead for the first cheaper station it can reach, then buys only the fuel needed to get there. The detour check adds the estimated distance to each chosen station and back, then checks the fuel again.” |
 | 3:25–4:10 | Tests and the benchmark table in this README. | “The automated suite passed 107 tests. I also ran the Postman collection against a fresh Docker setup. The benchmark replays saved Geoapify responses, so it measures app work separately from the live network.” |
 | 4:10–4:40 | The coverage warning and Docker instructions. | “The demo catalog has six verified stations for this corridor. Other routes may have gaps. Detours are estimates, and the fuel prices come from the supplied CSV.” |

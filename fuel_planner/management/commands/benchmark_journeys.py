@@ -85,7 +85,11 @@ def _summarize(samples):
 
 
 def _benchmark(locations, route, iterations):
+    calls = 0
+
     def replay(request):
+        nonlocal calls
+        calls += 1
         if request.url.path == "/v1/geocode/search":
             payload = locations.get(request.url.params.get("text"))
         elif request.url.path == "/v1/routing":
@@ -139,6 +143,7 @@ def _benchmark(locations, route, iterations):
         def sample(namespace, expected_calls):
             isolated.sample = namespace
             stages.clear()
+            before = calls
             with CaptureQueriesContext(connection) as queries:
                 started = perf_counter()
                 response = client.post(
@@ -149,14 +154,14 @@ def _benchmark(locations, route, iterations):
             payload = response.json()
             if response.status_code != 200:
                 raise CommandError(f"Benchmark journey failed: {payload['error']['code']}.")
-            diagnostics = payload["diagnostics"]
-            if diagnostics["external_calls"] != expected_calls:
+            external_calls = calls - before
+            if external_calls != expected_calls:
                 raise CommandError("Unexpected transport call count. Check Redis availability and fixture inputs.")
             return {
                 "request_ms": round(elapsed_ms, 3),
-                "external_calls": diagnostics["external_calls"],
+                "external_calls": external_calls,
                 "db_queries": len(queries),
-                "station_stops": payload["summary"]["selected_stop_count"],
+                "station_stops": len(payload["fuel_stops"]),
                 "stages_ms": {key: round(value, 3) for key, value in stages.items()},
             }
 

@@ -1,4 +1,6 @@
 import json
+import logging
+import re
 from decimal import Decimal as D
 from pathlib import Path
 from unittest.mock import Mock
@@ -26,7 +28,13 @@ def fixture(name):
     return json.loads((Path(__file__).parent / "fixtures/geoapify" / f"{name}.json").read_text())
 
 
-def test_cold_and_warm_route_requests_reuse_only_provider_results(monkeypatch):
+@pytest.fixture
+def journey_logs(monkeypatch, caplog):
+    monkeypatch.setattr(logging.getLogger("fuel_planner"), "propagate", True)
+    return caplog
+
+
+def test_cold_and_warm_route_requests_reuse_only_provider_results(monkeypatch, journey_logs):
     requests = []
 
     def handle(request):
@@ -54,12 +62,26 @@ def test_cold_and_warm_route_requests_reuse_only_provider_results(monkeypatch):
 
     assert cold.status_code == warm.status_code == same.status_code == 200
     assert len(requests) == 3
-    assert cold.json()["diagnostics"]["external_calls"] == 3
-    assert warm.json()["diagnostics"]["external_calls"] == 0
-    assert cold.json()["fuel_stops"] == []
-    assert cold.json()["route"]["geometry"]["type"] == "MultiLineString"
+    payload = cold.json()
+    assert set(payload) == {"request_id", "origin", "destination", "route", "fuel_stops", "summary"}
+    assert isinstance(payload["origin"], str) and isinstance(payload["destination"], str)
+    assert payload["fuel_stops"] == []
+    assert set(payload["route"]) == {"geometry", "distance_miles", "duration_seconds"}
+    assert payload["route"]["geometry"]["type"] == "MultiLineString"
     assert same.json()["route"]["geometry"]["type"] == "Point"
-    assert same.json()["summary"]["base_distance_miles"] == "0.000"
+    assert same.json()["route"]["distance_miles"] == "0.000"
+    cold_log = next(message for message in journey_logs.messages if payload["request_id"] in message)
+    warm_log = next(message for message in journey_logs.messages if warm.json()["request_id"] in message)
+    assert re.match(r"\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} UTC\] INFO  Journey planned \(HTTP 200\)", cold_log)
+    assert "3 calls, 0 cache hits" in cold_log
+    assert "0 calls, 3 cache hits" in warm_log
+    assert re.search(r" ms\n\Z", cold_log)
+    assert re.search(r" ms\n\Z", warm_log)
+    assert "Skipped (no refuelling needed)" in cold_log
+    assert "provider_us" in cold_log
+    planning_ms = float(re.search(r"Planning time\s+([\d.]+) ms", cold_log)[1])
+    response_ms = float(re.search(r"Response time\s+([\d.]+) ms", cold_log)[1])
+    assert response_ms >= planning_ms >= 0
     search.assert_not_called()
 
 
@@ -108,17 +130,25 @@ def fixture_service(monkeypatch, distance, locations):
     monkeypatch.setattr("fuel_planner.api.views.build_journey_service", lambda: service)
 
 
-def test_successful_journey_includes_detour_purchases_and_rounding(monkeypatch):
+def test_successful_journey_includes_detour_purchases_and_rounding(monkeypatch, journey_logs):
     fixture_service(monkeypatch, 1100, [(1, 400, "3.10", "1"), (2, 800, "2.90", "0.5")])
     response = APIClient().post(URL, BODY, format="json")
     assert response.status_code == 200
     payload = response.json()
-    assert payload["summary"]["base_distance_miles"] == "1100.000"
+    assert payload["route"]["distance_miles"] == "1100.000"
     assert payload["summary"]["estimated_total_distance_miles"] == "1103.000"
-    assert payload["summary"]["estimated_total_purchase_cost_usd"] == "180.92"
+    assert payload["summary"]["estimated_fuel_purchase_cost_usd"] == "180.92"
     assert payload["summary"]["rounding_adjustment_usd"] == "-0.01"
     assert [s["purchase_cost_usd"] for s in payload["fuel_stops"]] == ["93.78", "87.15"]
-    assert payload["dataset"]["accepted_us_stations"] == 2
+    assert set(payload["fuel_stops"][0]) == {
+        "name", "address", "city", "state", "coordinate", "route_position_miles",
+        "price_usd_per_gallon", "purchase_gallons", "purchase_cost_usd",
+    }
+    assert {warning["code"] for warning in payload["warnings"]} == {
+        "PARTIAL_CATALOG", "ESTIMATED_DETOURS", "ESTIMATED_PRICES",
+    }
+    log = next(message for message in journey_logs.messages if payload["request_id"] in message)
+    assert "2 verified stations (version test-version)" in log
 
 
 @pytest.mark.parametrize(("locations", "code"), [
@@ -133,7 +163,7 @@ def test_fuel_failures_have_distinct_codes(monkeypatch, locations, code):
     assert response.json()["error"]["code"] == code
 
 
-def test_provider_failure_is_returned_as_a_safe_error(monkeypatch):
+def test_provider_failure_is_returned_as_a_safe_error(monkeypatch, journey_logs):
     provider = Mock()
     provider.resolve.side_effect = ProviderError("PROVIDER_TIMEOUT", "The Geoapify request timed out.")
     service = JourneyPlanningService(provider, provider, Mock(), ExternalCallBudget())
@@ -141,6 +171,10 @@ def test_provider_failure_is_returned_as_a_safe_error(monkeypatch):
     response = APIClient().post(URL, BODY, format="json")
     assert response.status_code == 504
     assert response.json()["error"]["code"] == "PROVIDER_TIMEOUT"
+    log = next(message for message in journey_logs.messages if response.json()["request_id"] in message)
+    assert "Journey failed (HTTP 504)" in log
+    assert "The Geoapify request timed out." in log
+    assert re.search(r"Response time\s+[\d.]+ ms", log)
 
 
 def test_cache_failure_falls_back_without_extra_requests(monkeypatch):
@@ -163,7 +197,7 @@ def test_cache_failure_falls_back_without_extra_requests(monkeypatch):
         response = APIClient().post(URL, BODY, format="json")
 
     assert response.status_code == 200
-    assert response.json()["diagnostics"]["external_calls"] == len(requests) == 3
+    assert len(requests) == 3
     assert b"private configuration" not in response.content
 
 

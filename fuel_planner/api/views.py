@@ -1,4 +1,6 @@
 import logging
+from datetime import UTC, datetime
+from time import perf_counter
 from uuid import uuid4
 
 from rest_framework.parsers import JSONParser
@@ -20,8 +22,12 @@ class OptimizeJourneyView(APIView):
     authentication_classes = []
 
     def dispatch(self, request, *args, **kwargs):
+        started = perf_counter()
         self.request_id = uuid4().hex
-        return super().dispatch(request, *args, **kwargs)
+        self.journey = None
+        response = super().dispatch(request, *args, **kwargs)
+        response.add_post_render_callback(lambda rendered: self.log_response(rendered, started))
+        return response
 
     def handle_exception(self, exc):
         return journey_error(exc, self.request_id)
@@ -30,8 +36,42 @@ class OptimizeJourneyView(APIView):
         serializer = JourneyRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         result = build_journey_service().plan(**serializer.validated_data)
-        logger.info(
-            "Journey planned request_id=%s elapsed_ms=%s external_calls=%s cache_hits=%s stations=%s",
-            self.request_id, result.elapsed_ms, result.external_calls, result.cache_hits, len(result.matches),
-        )
-        return Response(journey_response(result, self.request_id))
+        response = Response(journey_response(result, self.request_id))
+        self.journey = result
+        return response
+
+    def log_response(self, response, started):
+        response_ms = (perf_counter() - started) * 1000
+        timestamp = datetime.now(UTC).isoformat(sep=" ", timespec="milliseconds").removesuffix("+00:00")
+        status = response.status_code
+        fields = [("Request ID", self.request_id)]
+        result = self.journey
+        if result is None:
+            level = logging.ERROR if status >= 500 else logging.WARNING
+            outcome = "failed"
+            error = response.data["error"]
+            fields.append(("Reason", f"{error['message']} ({error['code']})"))
+            details = error.get("details", {})
+            if details.get("catalog_count") is not None:
+                fields.append(("Catalog", f"{details['catalog_count']} verified stations"))
+        else:
+            level = logging.INFO
+            outcome = "planned"
+            route = result.route
+            catalog = "Skipped (no refuelling needed)"
+            if result.accepted_stations is not None:
+                catalog = f"{result.accepted_stations} verified stations (version {result.dataset_version})"
+            fields.extend([
+                ("Route", f"{result.origin.label} → {result.destination.label}"),
+                ("Distance", f"{response.data['route']['distance_miles']} miles"),
+                ("Fuel stops", len(result.estimated_plan.stops)),
+                ("Catalog", catalog),
+                ("Provider", f"{route.provider if route else 'No driving route'} "
+                             f"({result.external_calls} calls, {result.cache_hits} cache hits)"),
+                ("Region check", route.region_validation if route else "Not applicable"),
+                ("Planning time", f"{result.elapsed_ms:.3f} ms"),
+            ])
+        fields.append(("Response time", f"{response_ms:.3f} ms"))
+        details = "\n".join(f"    {label:<16}{' '.join(str(value).split())}" for label, value in fields)
+        logger.log(level, "[%s UTC] %s  Journey %s (HTTP %d)\n%s\n",
+                   timestamp, logging.getLevelName(level), outcome, status, details)
